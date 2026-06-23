@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>プロジェクト リスクマトリクス</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .risk-cell { transition: transform 0.1s; }
+  .risk-cell:hover { transform: scale(1.1); }
+  @media print { .no-print { display: none; } }
+</style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div class="max-w-5xl mx-auto p-4">
+  <header class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-800">プロジェクト リスクマトリクス</h1>
+    <div class="mt-2 flex flex-wrap gap-2 items-center">
+      <label for="project-name" class="text-sm font-medium text-gray-600">プロジェクト名:</label>
+      <input id="project-name" type="text" placeholder="プロジェクト名を入力" class="border rounded px-2 py-1 text-sm w-48" aria-label="プロジェクト名">
+    </div>
+  </header>
+
+  <!-- 入力フォーム -->
+  <section class="bg-white rounded-xl shadow p-4 mb-6 no-print" aria-label="リスク追加フォーム">
+    <h2 class="text-lg font-semibold mb-3 text-gray-700">リスク追加</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div>
+        <label for="risk-name" class="block text-sm font-medium text-gray-600 mb-1">リスク名称 <span class="text-red-500">*</span></label>
+        <input id="risk-name" type="text" placeholder="例: 要件変更リスク" class="w-full border rounded px-3 py-2 text-sm" aria-required="true">
+      </div>
+      <div>
+        <label for="risk-desc" class="block text-sm font-medium text-gray-600 mb-1">説明</label>
+        <input id="risk-desc" type="text" placeholder="リスクの概要" class="w-full border rounded px-3 py-2 text-sm">
+      </div>
+      <div>
+        <label for="risk-counter" class="block text-sm font-medium text-gray-600 mb-1">対策</label>
+        <input id="risk-counter" type="text" placeholder="対応策・軽減策" class="w-full border rounded px-3 py-2 text-sm">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label for="risk-prob" class="block text-sm font-medium text-gray-600 mb-1">発生確率 (1-5)</label>
+          <select id="risk-prob" class="w-full border rounded px-3 py-2 text-sm" aria-label="発生確率">
+            <option value="1">1 - 極低</option>
+            <option value="2">2 - 低</option>
+            <option value="3" selected>3 - 中</option>
+            <option value="4">4 - 高</option>
+            <option value="5">5 - 極高</option>
+          </select>
+        </div>
+        <div>
+          <label for="risk-impact" class="block text-sm font-medium text-gray-600 mb-1">影響度 (1-5)</label>
+          <select id="risk-impact" class="w-full border rounded px-3 py-2 text-sm" aria-label="影響度">
+            <option value="1">1 - 微小</option>
+            <option value="2">2 - 小</option>
+            <option value="3" selected>3 - 中</option>
+            <option value="4">4 - 大</option>
+            <option value="5">5 - 致命的</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="mt-3 flex gap-2">
+      <button onclick="addRisk()" class="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700 transition" aria-label="リスクを追加">追加</button>
+      <span id="count-badge" class="text-sm text-gray-500 self-center">0 / 30 件</span>
+    </div>
+  </section>
+
+  <!-- ヒートマップ -->
+  <section class="bg-white rounded-xl shadow p-4 mb-6" aria-label="リスクヒートマップ">
+    <h2 class="text-lg font-semibold mb-3 text-gray-700">5×5 ヒートマップ</h2>
+    <div class="overflow-x-auto">
+      <svg id="heatmap-svg" viewBox="0 0 460 460" width="460" height="460" role="img" aria-label="リスクマトリクス ヒートマップ">
+        <!-- 背景グリッド -->
+        <g id="heatmap-bg"></g>
+        <!-- リスクドット -->
+        <g id="heatmap-dots"></g>
+        <!-- 軸ラベル -->
+        <text x="230" y="450" text-anchor="middle" font-size="13" fill="#6b7280">発生確率 →</text>
+        <text x="12" y="230" text-anchor="middle" font-size="13" fill="#6b7280" transform="rotate(-90,12,230)">影響度 →</text>
+      </svg>
+    </div>
+    <div class="flex gap-4 mt-2 text-xs text-gray-500 flex-wrap">
+      <span><span class="inline-block w-3 h-3 rounded" style="background:#86efac"></span> 低（1-4）</span>
+      <span><span class="inline-block w-3 h-3 rounded" style="background:#fde68a"></span> 中（5-9）</span>
+      <span><span class="inline-block w-3 h-3 rounded" style="background:#fca5a5"></span> 高（10-19）</span>
+      <span><span class="inline-block w-3 h-3 rounded" style="background:#ef4444"></span> 最高（20-25）</span>
+    </div>
+  </section>
+
+  <!-- リスト -->
+  <section class="bg-white rounded-xl shadow p-4 mb-6" aria-label="リスク一覧">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-lg font-semibold text-gray-700">リスク一覧</h2>
+      <div class="flex gap-2 no-print">
+        <button onclick="sortRisks()" class="text-sm text-blue-600 hover:underline" aria-label="重要度順にソート">重要度順ソート</button>
+        <button onclick="exportMarkdown()" class="bg-green-600 text-white px-3 py-1 rounded text-sm hover:bg-green-700" aria-label="Markdownエクスポート">MD エクスポート</button>
+      </div>
+    </div>
+    <div id="risk-list" class="space-y-2" role="list" aria-label="リスク項目リスト"></div>
+    <p id="empty-msg" class="text-gray-400 text-sm text-center py-4">リスクが登録されていません</p>
+  </section>
+</div>
+
+<script>
+const STORAGE_KEY = 'app-factory-project-risk-matrix-v1';
+let risks = [];
+let sorted = false;
+
+function getColor(score) {
+  if (score <= 4) return '#86efac';
+  if (score <= 9) return '#fde68a';
+  if (score <= 19) return '#fca5a5';
+  return '#ef4444';
+}
+
+function getBadgeClass(score) {
+  if (score <= 4) return 'bg-green-100 text-green-700';
+  if (score <= 9) return 'bg-yellow-100 text-yellow-700';
+  if (score <= 19) return 'bg-red-100 text-red-600';
+  return 'bg-red-600 text-white';
+}
+
+function save() {
+  const projectName = document.getElementById('project-name').value;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ risks, projectName }));
+}
+
+function load() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    risks = data.risks || [];
+    if (data.projectName) document.getElementById('project-name').value = data.projectName;
+  } catch(e) { risks = []; }
+}
+
+function addRisk() {
+  if (risks.length >= 30) { alert('最大30件まで登録できます'); return; }
+  const name = document.getElementById('risk-name').value.trim();
+  if (!name) { alert('リスク名称を入力してください'); return; }
+  const prob = parseInt(document.getElementById('risk-prob').value);
+  const impact = parseInt(document.getElementById('risk-impact').value);
+  risks.push({
+    id: Date.now(),
+    name,
+    desc: document.getElementById('risk-desc').value.trim(),
+    counter: document.getElementById('risk-counter').value.trim(),
+    prob, impact,
+    score: prob * impact
+  });
+  document.getElementById('risk-name').value = '';
+  document.getElementById('risk-desc').value = '';
+  document.getElementById('risk-counter').value = '';
+  save();
+  render();
+}
+
+function deleteRisk(id) {
+  risks = risks.filter(r => r.id !== id);
+  save();
+  render();
+}
+
+function sortRisks() {
+  risks.sort((a, b) => b.score - a.score);
+  sorted = true;
+  save();
+  render();
+}
+
+function render() {
+  const list = document.getElementById('risk-list');
+  const empty = document.getElementById('empty-msg');
+  document.getElementById('count-badge').textContent = `${risks.length} / 30 件`;
+  if (!risks.length) { list.innerHTML = ''; empty.style.display = ''; return; }
+  empty.style.display = 'none';
+  list.innerHTML = risks.map(r => `
+    <div class="border rounded-lg p-3 flex flex-col sm:flex-row sm:items-center gap-2" role="listitem">
+      <div class="flex-1">
+        <div class="flex items-center gap-2">
+          <span class="font-medium text-gray-800">${escHtml(r.name)}</span>
+          <span class="text-xs px-2 py-0.5 rounded font-bold ${getBadgeClass(r.score)}">スコア ${r.score}</span>
+        </div>
+        ${r.desc ? `<p class="text-xs text-gray-500 mt-0.5">${escHtml(r.desc)}</p>` : ''}
+        ${r.counter ? `<p class="text-xs text-blue-600 mt-0.5">対策: ${escHtml(r.counter)}</p>` : ''}
+        <p class="text-xs text-gray-400 mt-0.5">確率: ${r.prob} × 影響: ${r.impact}</p>
+      </div>
+      <button onclick="deleteRisk(${r.id})" class="no-print text-xs text-red-400 hover:text-red-600 border border-red-200 rounded px-2 py-1" aria-label="${escHtml(r.name)}を削除">削除</button>
+    </div>
+  `).join('');
+  renderHeatmap();
+}
+
+function renderHeatmap() {
+  const OFFSET = 40, CELL = 76;
+  const bg = document.getElementById('heatmap-bg');
+  const dots = document.getElementById('heatmap-dots');
+  // Background cells
+  let bgHtml = '';
+  for (let p = 1; p <= 5; p++) {
+    for (let i = 1; i <= 5; i++) {
+      const score = p * i;
+      const x = OFFSET + (p - 1) * CELL;
+      const y = OFFSET + (5 - i) * CELL;
+      bgHtml += `<rect x="${x}" y="${y}" width="${CELL}" height="${CELL}" fill="${getColor(score)}" stroke="white" stroke-width="2"/>`;
+      bgHtml += `<text x="${x+CELL/2}" y="${y+CELL/2+5}" text-anchor="middle" font-size="11" fill="#374151" opacity="0.6">${score}</text>`;
+    }
+  }
+  // Axis labels
+  for (let p = 1; p <= 5; p++) {
+    bgHtml += `<text x="${OFFSET + (p-1)*CELL + CELL/2}" y="${OFFSET + 5*CELL + 16}" text-anchor="middle" font-size="12" fill="#6b7280">${p}</text>`;
+  }
+  for (let i = 1; i <= 5; i++) {
+    bgHtml += `<text x="${OFFSET - 12}" y="${OFFSET + (5-i)*CELL + CELL/2 + 5}" text-anchor="middle" font-size="12" fill="#6b7280">${i}</text>`;
+  }
+  bg.innerHTML = bgHtml;
+
+  // Group dots by cell
+  const cells = {};
+  risks.forEach(r => {
+    const key = `${r.prob},${r.impact}`;
+    if (!cells[key]) cells[key] = [];
+    cells[key].push(r);
+  });
+  let dotsHtml = '';
+  Object.entries(cells).forEach(([key, rs]) => {
+    const [p, i] = key.split(',').map(Number);
+    const cx = OFFSET + (p-1)*CELL + CELL/2;
+    const cy = OFFSET + (5-i)*CELL + CELL/2;
+    rs.forEach((r, idx) => {
+      const ox = (idx % 2) * 14 - 7;
+      const oy = Math.floor(idx / 2) * 14 - 7;
+      dotsHtml += `<circle cx="${cx+ox}" cy="${cy+oy}" r="7" fill="#1e40af" opacity="0.85" stroke="white" stroke-width="1.5"><title>${escHtml(r.name)} (${r.prob}×${r.impact}=${r.score})</title></circle>`;
+      if (rs.length === 1) {
+        dotsHtml += `<text x="${cx}" y="${cy+18}" text-anchor="middle" font-size="9" fill="#1e40af" font-weight="bold">${escHtml(r.name.substring(0,6))}</text>`;
+      }
+    });
+    if (rs.length > 1) {
+      dotsHtml += `<text x="${cx}" y="${cy+CELL/2-8}" text-anchor="middle" font-size="9" fill="#1e40af" font-weight="bold">${rs.length}件</text>`;
+    }
+  });
+  dots.innerHTML = dotsHtml;
+}
+
+function exportMarkdown() {
+  const pname = document.getElementById('project-name').value || '未設定';
+  let md = `# リスクマトリクス: ${pname}\n\n`;
+  md += `| # | リスク名 | 発生確率 | 影響度 | スコア | 説明 | 対策 |\n`;
+  md += `|---|--------|--------|------|------|-----|----|\n`;
+  const sorted = [...risks].sort((a,b) => b.score - a.score);
+  sorted.forEach((r, i) => {
+    md += `| ${i+1} | ${r.name} | ${r.prob} | ${r.impact} | ${r.score} | ${r.desc || '-'} | ${r.counter || '-'} |\n`;
+  });
+  const blob = new Blob([md], { type: 'text/markdown' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `risk-matrix-${Date.now()}.md`; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+document.getElementById('project-name').addEventListener('input', save);
+load();
+render();
+</script>
+</body>
+</html>
